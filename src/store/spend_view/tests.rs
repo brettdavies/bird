@@ -1,12 +1,10 @@
-use chrono::{DateTime, TimeZone, Utc};
+use std::time::SystemTime;
 
 use super::*;
 use crate::store::ledger::tests::{actual, request};
 
-fn at(y: i32, m: u32, d: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(y, m, d, 12, 0, 0)
-        .single()
-        .expect("date")
+fn at(y: i32, m: u32, d: u32) -> SystemTime {
+    utc::at(&format!("{y:04}-{m:02}-{d:02}T12:00:00Z"))
 }
 
 #[test]
@@ -67,7 +65,7 @@ fn the_latest_actual_per_date_wins() {
     assert_eq!(days.len(), 2);
     assert_eq!(days[0].date, "2026-10-21");
     assert_eq!(days[0].tweet_count, 7);
-    assert_eq!(days[0].synced_at, Some(at(2026, 10, 22).timestamp()));
+    assert_eq!(days[0].synced_at, Some(utc::epoch_secs(at(2026, 10, 22))));
     assert_eq!(days[1].date, "2026-10-20");
 }
 

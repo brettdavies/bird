@@ -468,8 +468,8 @@ pub fn retry_times(reset_at: u64) -> (u64, String) {
         .as_secs();
     let at = i64::try_from(reset_at)
         .ok()
-        .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0))
-        .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+        .and_then(crate::utc::from_epoch_secs)
+        .map(crate::utc::rfc3339_secs)
         .unwrap_or_default();
     (reset_at.saturating_sub(now), at)
 }

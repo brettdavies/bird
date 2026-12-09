@@ -209,7 +209,12 @@ fn a_non_numeric_id_is_never_a_path() {
     let status = StoreStatus::new(false, stderr);
     let archive = Archive::new(dir.path().join("archive"), Arc::clone(&status));
     let body = json!({"data": [{"id": "../x", "text": "escape"}]});
-    archive.observe(&format!("{API}/2/tweets"), &body, None, chrono::Utc::now());
+    archive.observe(
+        &format!("{API}/2/tweets"),
+        &body,
+        None,
+        std::time::SystemTime::now(),
+    );
     assert!(!dir.path().join("archive").exists());
     assert!(!dir.path().join("x").exists());
     let warned = String::from_utf8(buf.lock().expect("lock").clone()).expect("utf8");
@@ -405,7 +410,7 @@ fn observe_writes_new_notes_under_the_root() {
         &format!("{API}/2/tweets/search/recent"),
         &two_posts(),
         None,
-        chrono::Utc::now(),
+        std::time::SystemTime::now(),
     );
     for path in [
         "posts/1849.md",

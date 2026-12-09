@@ -3,6 +3,7 @@
 
 use super::{ApiResponse, BirdClient, RequestContext};
 use crate::cost;
+use std::time::SystemTime;
 
 impl BirdClient {
     /// GET `url`. Unless `--refresh`, a same-day response stored for the
@@ -26,7 +27,7 @@ impl BirdClient {
             return Ok(response);
         }
 
-        let now = chrono::Utc::now();
+        let now = SystemTime::now();
         let account = self.account_for(ctx);
         let read_store = !self.cache_opts.refresh || self.cache_opts.cache_only;
         if read_store && let Some(hit) = self.store.answer("GET", url, account.as_ref(), now) {

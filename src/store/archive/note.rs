@@ -1,5 +1,6 @@
 //! A note as bird renders it: its kind, path, bird's keys, and region.
 
+use crate::utc;
 use std::path::PathBuf;
 
 use super::frontmatter::Stored;
@@ -261,11 +262,7 @@ pub fn list_key(keys: &mut Vec<(&'static str, Field)>, name: &'static str, items
 
 /// The UTC time a note shows for an X timestamp.
 pub fn display_time(created_at: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(created_at)
-        .map(|t| {
-            t.with_timezone(&chrono::Utc)
-                .format("%Y-%m-%d %H:%M UTC")
-                .to_string()
-        })
-        .unwrap_or_else(|_| super::markdown::escape_text(created_at))
+    utc::parse_rfc3339(created_at)
+        .map(utc::minute)
+        .unwrap_or_else(|| super::markdown::escape_text(created_at))
 }

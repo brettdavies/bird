@@ -2,6 +2,7 @@
 //! switcher and link autocomplete find the post by its author, day, and
 //! opening words, and the merge with the aliases a stored note holds.
 
+use crate::utc;
 use std::collections::HashSet;
 
 use serde_json::Value;
@@ -27,7 +28,10 @@ pub fn post_alias(known: &Known<'_>, text: &str) -> Option<String> {
         .str("author")
         .filter(|a| !a.is_empty())
         .map(|a| format!("@{a}"));
-    let day = known.str("created_at").and_then(utc_day);
+    let day = known
+        .str("created_at")
+        .and_then(utc::parse_rfc3339)
+        .map(utc::date);
     let head = [author, day].into_iter().flatten().collect::<Vec<_>>();
     let text = cut(&clean(text));
     match (head.is_empty(), text.is_empty()) {
@@ -36,12 +40,6 @@ pub fn post_alias(known: &Known<'_>, text: &str) -> Option<String> {
         (false, true) => Some(head.join(" ")),
         (false, false) => Some(format!("{}: {text}", head.join(" "))),
     }
-}
-
-fn utc_day(created_at: &str) -> Option<String> {
-    chrono::DateTime::parse_from_rfc3339(created_at)
-        .ok()
-        .map(|t| t.with_timezone(&chrono::Utc).format("%Y-%m-%d").to_string())
 }
 
 /// The text on one line: whitespace runs as one space, `t.co` links and

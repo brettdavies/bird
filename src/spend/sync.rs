@@ -7,6 +7,8 @@ use crate::output;
 use crate::store::ledger::{self, ActualRecord, Ledger, Record};
 use crate::store::spend_view::ActualUsageDay;
 use crate::store::{BirdClient, RequestContext};
+use crate::utc;
+use std::time::SystemTime;
 
 /// Parse a JSON value that may be an integer or a string-encoded integer.
 fn parse_usage_count(v: &serde_json::Value) -> u64 {
@@ -100,7 +102,7 @@ pub(super) fn sync_actual_usage(
         }
     }
 
-    let now = chrono::Utc::now();
+    let now = SystemTime::now();
     let mut results = Vec::new();
     for day_entry in daily {
         let date_str = day_entry
@@ -117,7 +119,7 @@ pub(super) fn sync_actual_usage(
                 v: ledger::FORMAT,
                 date: date.to_string(),
                 post_count: i64::try_from(usage_count).unwrap_or(i64::MAX),
-                synced_at: now.to_rfc3339(),
+                synced_at: utc::rfc3339(now),
             });
             if let Err(e) = ledger.append(&record, now)
                 && !quiet
@@ -133,7 +135,7 @@ pub(super) fn sync_actual_usage(
         results.push(ActualUsageDay {
             date: date.to_string(),
             tweet_count: usage_count,
-            synced_at: Some(now.timestamp()),
+            synced_at: Some(utc::epoch_secs(now)),
         });
     }
 

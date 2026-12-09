@@ -467,7 +467,7 @@ pub(crate) fn report(
         commands.insert(cmd.to_string(), status);
     }
 
-    let cache = StoreReport::gather(&config.store, chrono::Utc::now());
+    let cache = StoreReport::gather(&config.store, std::time::SystemTime::now());
     let linked_xdk_version = Some(xdk::CRATE_VERSION.to_string());
 
     DoctorReport {

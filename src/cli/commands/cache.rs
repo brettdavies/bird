@@ -55,7 +55,7 @@ pub fn run(
         CacheAction::Stats {
             common: OutputFlags { pretty },
         } => {
-            let report = StoreReport::gather(paths, chrono::Utc::now());
+            let report = StoreReport::gather(paths, std::time::SystemTime::now());
             if out.is_raw_text() && !pretty {
                 write_raw(stdout, &report).map_err(cache_io_err)?;
             } else if out.report_as_text(pretty) {

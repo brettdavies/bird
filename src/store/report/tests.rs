@@ -1,14 +1,11 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use chrono::{TimeZone, Utc};
-
 use super::*;
+use crate::utc;
 
-fn now() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 10, 22, 12, 0, 0)
-        .single()
-        .expect("date")
+fn now() -> SystemTime {
+    utc::at("2026-10-22T12:00:00Z")
 }
 
 fn touch(path: &Path, bytes: &[u8]) {
@@ -60,7 +57,7 @@ fn stats_report_fresh_and_stale_responses() {
     for name in &names {
         touch(name, b"{}");
     }
-    let today = SystemTime::from(now());
+    let today = now();
     set_mtime(&names[0], today);
     set_mtime(&names[1], today);
     set_mtime(&names[2], today - Duration::from_secs(13 * 3600));

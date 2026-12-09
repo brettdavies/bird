@@ -1,13 +1,15 @@
 use std::sync::Arc;
-
-use chrono::{DateTime, TimeDelta, TimeZone, Utc};
+use std::time::{Duration, SystemTime};
 
 use super::*;
+use crate::utc;
 
-pub(crate) fn request(ts: DateTime<Utc>, endpoint: &str, cost: f64, cache_hit: bool) -> Record {
+const HOUR: Duration = Duration::from_secs(3600);
+
+pub(crate) fn request(ts: SystemTime, endpoint: &str, cost: f64, cache_hit: bool) -> Record {
     Record::Request(RequestRecord {
         v: FORMAT,
-        ts: ts.to_rfc3339(),
+        ts: utc::rfc3339(ts),
         method: "GET".into(),
         endpoint: endpoint.into(),
         object_type: "post".into(),
@@ -19,12 +21,12 @@ pub(crate) fn request(ts: DateTime<Utc>, endpoint: &str, cost: f64, cache_hit: b
     })
 }
 
-pub(crate) fn actual(date: &str, count: i64, synced_at: DateTime<Utc>) -> Record {
+pub(crate) fn actual(date: &str, count: i64, synced_at: SystemTime) -> Record {
     Record::Actual(ActualRecord {
         v: FORMAT,
         date: date.into(),
         post_count: count,
-        synced_at: synced_at.to_rfc3339(),
+        synced_at: utc::rfc3339(synced_at),
     })
 }
 
@@ -35,10 +37,8 @@ fn ledger_in(dir: &tempfile::TempDir) -> Ledger {
     )
 }
 
-fn now() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 10, 22, 12, 0, 0)
-        .single()
-        .expect("date")
+fn now() -> SystemTime {
+    utc::at("2026-10-22T12:00:00Z")
 }
 
 #[test]
@@ -58,11 +58,11 @@ fn a_record_round_trips_as_one_line() {
 #[test]
 fn records_older_than_90_days_are_compacted() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let old = now() - TimeDelta::days(91);
+    let old = now() - utc::DAY * 91;
     let lines = [
         request(old, "/2/old", 0.1, false),
-        request(old + TimeDelta::hours(1), "/2/old2", 0.1, false),
-        request(now() - TimeDelta::days(3), "/2/kept", 0.2, false),
+        request(old + HOUR, "/2/old2", 0.1, false),
+        request(now() - utc::DAY * 3, "/2/kept", 0.2, false),
     ];
     let mut text = String::new();
     for line in &lines {
@@ -81,8 +81,8 @@ fn records_older_than_90_days_are_compacted() {
 fn compaction_keeps_each_dates_latest_actual() {
     let dir = tempfile::tempdir().expect("tempdir");
     let ledger = ledger_in(&dir);
-    let first = actual("2026-10-21", 5, now() - TimeDelta::hours(2));
-    let other = actual("2026-10-20", 9, now() - TimeDelta::hours(2));
+    let first = actual("2026-10-21", 5, now() - HOUR * 2);
+    let other = actual("2026-10-20", 9, now() - HOUR * 2);
     let later = actual("2026-10-21", 7, now());
     for record in [&first, &other, &later] {
         ledger.append(record, now()).expect("append");
