@@ -23,7 +23,6 @@ mod merge_tests;
 #[cfg(test)]
 mod tests;
 
-use crate::utc;
 use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -38,6 +37,7 @@ use self::post::{Includes, post_note};
 use self::relation::relation_note;
 use self::user::user_note;
 use super::status::{Area, StoreStatus};
+use crate::utc;
 
 /// Shapes whose `data` holds posts.
 const POST_SHAPES: &[&str] = &[

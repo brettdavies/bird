@@ -5,7 +5,6 @@
 //! into the user's vault. A location's `writable` is the access check of the
 //! location, or of its nearest existing ancestor when it does not exist yet.
 
-use crate::utc;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -13,6 +12,7 @@ use serde::Serialize;
 
 use super::paths::{ARCHIVE_DIR_KEY, ARCHIVE_DIR_VAR, ArchiveSource, StorePaths};
 use super::responses::{is_account_dir_name, is_request_file_name};
+use crate::utc;
 
 /// The archive directory.
 #[derive(Clone, Debug, PartialEq, Serialize)]

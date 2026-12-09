@@ -2,7 +2,6 @@
 //! switcher and link autocomplete find the post by its author, day, and
 //! opening words, and the merge with the aliases a stored note holds.
 
-use crate::utc;
 use std::collections::HashSet;
 
 use serde_json::Value;
@@ -13,6 +12,7 @@ use super::known::Known;
 use super::markdown::decode_entities;
 use super::note::{Kind, Note};
 use super::yaml::Field;
+use crate::utc;
 
 /// The most Unicode scalar values an alias keeps of a post's text.
 const TEXT_LIMIT: usize = 60;

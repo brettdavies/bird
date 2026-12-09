@@ -26,9 +26,6 @@ feature-depth = 1
 [advisories]
 db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
-ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained and has no patched release; bird depends on it directly. Remove once bird replaces chrono with std and its own UTC date code, as xdk-rs does." },
-]
 
 [licenses]
 allow = [

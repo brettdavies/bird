@@ -1,6 +1,8 @@
 //! `/2/usage/tweets` sync: pull actual usage from X API, append it to the
 //! ledger, return shaped data.
 
+use std::time::SystemTime;
+
 use super::{AppDailyUsage, ProjectCap, SyncData};
 use crate::cli::auth_scheme::AuthType;
 use crate::output;
@@ -8,7 +10,6 @@ use crate::store::ledger::{self, ActualRecord, Ledger, Record};
 use crate::store::spend_view::ActualUsageDay;
 use crate::store::{BirdClient, RequestContext};
 use crate::utc;
-use std::time::SystemTime;
 
 /// Parse a JSON value that may be an integer or a string-encoded integer.
 fn parse_usage_count(v: &serde_json::Value) -> u64 {

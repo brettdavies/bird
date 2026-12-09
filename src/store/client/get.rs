@@ -1,9 +1,10 @@
 //! Read path: a GET answered from its same-day response file, or sent and
 //! observed into the store.
 
+use std::time::SystemTime;
+
 use super::{ApiResponse, BirdClient, RequestContext};
 use crate::cost;
-use std::time::SystemTime;
 
 impl BirdClient {
     /// GET `url`. Unless `--refresh`, a same-day response stored for the

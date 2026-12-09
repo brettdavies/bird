@@ -6,7 +6,6 @@
 //! whole line in one write. A run whose first record is older than
 //! [`RETENTION_DAYS`] compacts once.
 
-use crate::utc;
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -17,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::atomic::{self, Durability};
 use super::paths::StorePaths;
+use crate::utc::{self, Moment};
 
 /// Days of request records the ledger keeps.
 pub const RETENTION_DAYS: u32 = 90;
@@ -66,7 +66,7 @@ pub enum Record {
 
 impl Record {
     /// When the record was written, for retention.
-    fn timestamp(&self) -> Option<SystemTime> {
+    fn timestamp(&self) -> Option<Moment> {
         let ts = match self {
             Self::Request(r) => &r.ts,
             Self::Actual(a) => &a.synced_at,
@@ -154,7 +154,7 @@ impl Ledger {
     pub fn compact(&self, now: SystemTime) -> io::Result<()> {
         let lock = self.open_lock()?;
         lock.lock()?;
-        let cutoff = now - utc::DAY * RETENTION_DAYS;
+        let cutoff = Moment::from(now - utc::DAY * RETENTION_DAYS);
         let records = self.read()?.records;
         let mut kept: Vec<&Record> = Vec::with_capacity(records.len());
         for (i, record) in records.iter().enumerate() {
@@ -184,7 +184,7 @@ impl Ledger {
         };
         let mut first = Vec::new();
         BufReader::new(file).read_until(b'\n', &mut first)?;
-        let cutoff = now - utc::DAY * RETENTION_DAYS;
+        let cutoff = Moment::from(now - utc::DAY * RETENTION_DAYS);
         Ok(serde_json::from_slice::<Record>(&first)
             .ok()
             .and_then(|r| r.timestamp())

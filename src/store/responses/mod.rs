@@ -8,7 +8,6 @@ mod key;
 #[cfg(test)]
 mod tests;
 
-use crate::utc;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -16,6 +15,7 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use super::atomic::{self, Durability};
+use crate::utc;
 use key::normalize_url;
 pub use key::{
     Account, account_key, is_account_dir_name, is_answerable, is_request_file_name, request_key,

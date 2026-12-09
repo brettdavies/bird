@@ -23,13 +23,13 @@ use crate::store::responses::Account;
 use crate::store::status::StoreStatus;
 use crate::utc;
 use crate::xurl_client::XurlClient;
-use std::time::SystemTime;
 
 use std::borrow::Cow;
 use std::fmt;
 use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 /// Request context for usage logging and auth tracking.
 pub struct RequestContext<'a> {

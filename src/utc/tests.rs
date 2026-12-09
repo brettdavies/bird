@@ -1,16 +1,9 @@
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, UNIX_EPOCH};
 
 use super::*;
 
-/// The moment `secs` and `nanos` after the epoch, before it when negative.
-fn moment(secs: i64, nanos: u32) -> SystemTime {
-    let whole = Duration::from_secs(secs.unsigned_abs());
-    let base = if secs < 0 {
-        UNIX_EPOCH - whole
-    } else {
-        UNIX_EPOCH + whole
-    };
-    base + Duration::from_nanos(u64::from(nanos))
+fn moment(secs: i64, nanos: u32) -> Moment {
+    Moment { secs, nanos }
 }
 
 #[test]

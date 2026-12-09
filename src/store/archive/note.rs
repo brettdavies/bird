@@ -1,6 +1,5 @@
 //! A note as bird renders it: its kind, path, bird's keys, and region.
 
-use crate::utc;
 use std::path::PathBuf;
 
 use super::frontmatter::Stored;
@@ -8,6 +7,7 @@ use super::known::Known;
 use super::media::{self, Attachment};
 use super::yaml::{Field, entry};
 use super::{alias, post, user};
+use crate::utc;
 
 /// The line that opens bird's region in a note body.
 pub const REGION_BEGIN: &str = "<!-- bird:begin -->";
