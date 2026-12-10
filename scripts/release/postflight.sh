@@ -562,8 +562,8 @@ gate_backport() {
   subject_re="^chore\\(release\\): (sync dev after ${tag_re}([[:space:]]|\$)|backport ${tag_re} artifacts to dev)"
   hit=""
   if git -C "$REPO_ROOT" rev-parse --verify --quiet origin/dev >/dev/null; then
-    hit=$(git -C "$REPO_ROOT" log --first-parent --format='%s%x09%h' origin/dev \
-      | grep -E -m 1 -- "$subject_re" || true)
+    hit=$(grep -E -m 1 -- "$subject_re" \
+      < <(git -C "$REPO_ROOT" log --first-parent --format='%s%x09%h' origin/dev) || true)
   fi
   if [[ -n "$hit" ]]; then
     gate_pass "backport of $tag on dev: ${hit%$'\t'*} (${hit##*$'\t'})"
@@ -696,7 +696,7 @@ gate_crates() {
 manifest_version_at() {
   local commit="$1" path="$2" text
   text=$(git -C "$REPO_ROOT" show "$commit:$path" 2>/dev/null) || return 0
-  if printf '%s\n' "$text" | grep -Eq '^version(\.workspace *= *true| *= *\{ *workspace *= *true)'; then
+  if grep -Eq '^version(\.workspace *= *true| *= *\{ *workspace *= *true)' <<<"$text"; then
     text=$(git -C "$REPO_ROOT" show "$commit:Cargo.toml" 2>/dev/null) || return 0
     printf '%s\n' "$text" | awk '
       /^\[workspace\.package\]/ { in_ws = 1; next }

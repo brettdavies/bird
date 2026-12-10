@@ -422,7 +422,7 @@ migration_guide_check() {
   previous=$(git tag --list 'v[0-9]*' --sort=-version:refname | grep -vxF "v$version" | head -n 1 || true)
   [[ "$previous" =~ ^v([0-9]+)\. && "${BASH_REMATCH[1]}" -eq "$major" ]] || return 0
   guide="docs/migrating/v$version.md"
-  if [[ -f "$guide" ]] && head -n 1 "$guide" | grep -qi 'small-break exception'; then
+  if [[ -f "$guide" ]] && grep -qi 'small-break exception' < <(head -n 1 "$guide"); then
     gate_pass "$guide opens by naming the small-break exception ($version keeps major $major over $previous with ### Breaking changes)"
   else
     gate_fail "migration guide" "$version keeps major $major over $previous, its changelog carries ### Breaking changes, and $guide $([[ -f "$guide" ]] && echo "does not name the small-break exception on its first line" || echo "does not exist")
