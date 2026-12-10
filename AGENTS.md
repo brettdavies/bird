@@ -155,6 +155,8 @@ bird (CLI + file store + intelligence) --> xdk-rs (embedded library: auth + HTTP
   `ResolvedPaths::token_store` and `EnvOverrides::xdk` carry the xdk-rs token store and environment: when a store is
   named (`XURL_TOKEN_STORE`, or a test's temporary one), nothing below the runner reads `$HOME` or the process
   environment for X credentials; with none, xdk opens its default store as `xr` does.
+- `src/utc.rs` — bird's own UTC date code, with no time library: the `Moment` type, date and time formatting, and, in
+  `src/utc/parse.rs`, `--since` date and RFC 3339 parsing.
 - `src/schema.rs` — input validation (`validate_username` strips `@`, enforces X charset).
 - `src/schema_print.rs` — `bird schema` subcommand: prints embedded JSON Schema 2020-12 documents from `schema/`.
 - `src/skill_install/` — `bird skill install <host>` / `update <host>` orchestrate a hardened `git clone --depth 1` of

@@ -91,7 +91,7 @@ pub(super) fn sync_actual_usage(
             if let Some(usage_arr) = app.get("usage").and_then(|u| u.as_array()) {
                 for entry in usage_arr {
                     let date_str = entry.get("date").and_then(|d| d.as_str()).unwrap_or("");
-                    let date = &date_str[..10.min(date_str.len())];
+                    let date = date_str.get(..10).unwrap_or(date_str);
                     let count = entry.get("usage").map(parse_usage_count).unwrap_or(0);
                     per_app.push(AppDailyUsage {
                         client_app_id: app_id.to_string(),
@@ -111,7 +111,7 @@ pub(super) fn sync_actual_usage(
             .and_then(|d| d.as_str())
             .ok_or("missing date field in usage response")?;
         // Parse "2026-02-11T00:00:00.000Z" to "2026-02-11"
-        let date = &date_str[..10.min(date_str.len())];
+        let date = date_str.get(..10).unwrap_or(date_str);
 
         let usage_count = day_entry.get("usage").map(parse_usage_count).unwrap_or(0);
 
@@ -341,6 +341,45 @@ mod tests {
         let sync_data = do_sync(&mut client).expect("test").expect("test");
         assert_eq!(sync_data.daily[0].date, "2026-03");
         assert_eq!(sync_data.daily[0].tweet_count, 10);
+    }
+
+    #[test]
+    fn sync_keeps_a_daily_date_whole_when_byte_10_splits_a_character() {
+        let api_response = serde_json::json!({
+            "data": {
+                "daily_project_usage": {
+                    "usage": [
+                        {"date": "2026-02-1é", "usage": "10"},
+                        {"date": "2026-02-11T00:00:00.000Z", "usage": "20"}
+                    ]
+                }
+            }
+        });
+        let mut client = sync_client(vec![api_response]);
+        let sync_data = do_sync(&mut client).expect("test").expect("test");
+        assert_eq!(sync_data.daily[0].date, "2026-02-1é");
+        assert_eq!(sync_data.daily[1].date, "2026-02-11");
+    }
+
+    #[test]
+    fn sync_keeps_a_per_app_date_whole_when_byte_10_splits_a_character() {
+        let api_response = serde_json::json!({
+            "data": {
+                "daily_project_usage": {
+                    "usage": []
+                },
+                "daily_client_app_usage": [
+                    {"client_app_id": "32371675", "usage": [
+                        {"date": "2026-02-1é", "usage": "10"},
+                        {"date": "2026-02-11T00:00:00.000Z", "usage": "20"}
+                    ]}
+                ]
+            }
+        });
+        let mut client = sync_client(vec![api_response]);
+        let sync_data = do_sync(&mut client).expect("test").expect("test");
+        assert_eq!(sync_data.per_app[0].date, "2026-02-1é");
+        assert_eq!(sync_data.per_app[1].date, "2026-02-11");
     }
 
     #[test]
