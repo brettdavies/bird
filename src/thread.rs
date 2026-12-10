@@ -6,7 +6,9 @@ use crate::cost;
 use crate::fields;
 use crate::output;
 use crate::store::{BirdClient, RequestContext};
+use crate::utc;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::time::SystemTime;
 
 const MAX_PAGES_CAP: u32 = 25;
 
@@ -277,24 +279,16 @@ fn validate_tweet_id(id: &str) -> Result<(), Box<dyn std::error::Error + Send + 
     Ok(())
 }
 
-/// Parse an ISO 8601 created_at string and return age in days.
+/// Whole UTC days since the RFC 3339 time `created_at`, 0 for a time still to
+/// come, `None` for any other text.
 fn parse_age_days(created_at: &str) -> Option<u32> {
-    if created_at.len() < 10 {
-        return None;
-    }
-    let year: u64 = created_at[..4].parse().ok()?;
-    let month: u64 = created_at[5..7].parse().ok()?;
-    let day: u64 = created_at[8..10].parse().ok()?;
-    let tweet_days = year * 365 + (year / 4) + month * 30 + day;
+    age_days_at(created_at, SystemTime::now())
+}
 
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?;
-    let now_days = now.as_secs() / 86400;
-    let epoch_base: u64 = 1970 * 365 + (1970 / 4) + 30 + 1;
-    let now_approx = epoch_base + now_days;
-
-    Some(now_approx.saturating_sub(tweet_days) as u32)
+fn age_days_at(created_at: &str, now: SystemTime) -> Option<u32> {
+    let created = utc::parse_rfc3339(created_at)?;
+    let days = utc::day_number(now) - utc::day_number(created);
+    u32::try_from(days.max(0)).ok()
 }
 
 fn build_search_url(conversation_id: &str, next_token: Option<&str>) -> String {
@@ -563,25 +557,33 @@ mod tests {
 
     #[test]
     fn parse_age_days_recent() {
-        // A tweet from "today-ish" should have age 0-2
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("test");
-        let secs = now.as_secs();
-        let days = secs / 86400;
-        // Rough reverse: epoch days to date (imprecise but good enough for test)
-        let year = 1970 + days / 365;
-        let remaining = days % 365;
-        let month = 1 + remaining / 30;
-        let day = 1 + remaining % 30;
-        let ts = format!("{:04}-{:02}-{:02}T00:00:00Z", year, month, day);
-        let age = parse_age_days(&ts);
-        assert!(age.is_some());
-        assert!(
-            age.expect("test") <= 2,
-            "recent tweet should be ~0 days old, got {}",
-            age.expect("test")
-        );
+        let now = utc::at("2026-12-10T12:00:00Z");
+        assert_eq!(age_days_at("2026-12-10T00:00:00.000Z", now), Some(0));
+        assert_eq!(age_days_at("2026-12-09T23:59:59.000Z", now), Some(1));
+    }
+
+    #[test]
+    fn parse_age_days_counts_exact_utc_days() {
+        let now = utc::at("2026-12-10T12:00:00Z");
+        assert_eq!(age_days_at("2026-12-05T10:00:00.000Z", now), Some(5));
+        assert_eq!(age_days_at("2020-01-01T00:00:00.000Z", now), Some(2535));
+    }
+
+    #[test]
+    fn parse_age_days_future_is_zero() {
+        let now = utc::at("2026-12-10T12:00:00Z");
+        assert_eq!(age_days_at("2026-12-11T00:00:00.000Z", now), Some(0));
+    }
+
+    #[test]
+    fn parse_age_days_multibyte_is_none() {
+        for created_at in [
+            "202é-01-05T00:00:00Z",
+            "2026-0é-05T00:00:00Z",
+            "2026-01-0éT00:00:00Z",
+        ] {
+            assert_eq!(parse_age_days(created_at), None, "{created_at}");
+        }
     }
 
     #[test]
