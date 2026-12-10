@@ -90,15 +90,22 @@ Run once the tag is pushed.
   `[package.metadata.binstall]`) matches binstall's asset-resolution rules. Drive on a clean container.
 - [ ] **A release archive verifies against its attestation.** `release.yml` verifies every published file in its
   `verify-attestations` job and withholds the Homebrew dispatch when one fails; this is the same check from outside CI.
-  Download one archive of the release and run the command below. The reusable workflow is the signer, so `--repo` alone
-  fails; the `--signer-workflow` flag names it. Expect `Verification succeeded`. A failure with a green `release.yml`
-  means the attestation jobs were skipped: check that `release.yml` still passes `attest: true` and grants
+  Download one archive of the release and run the commands below. The reusable workflow is the signer, so `--repo` alone
+  fails; the `--signer-workflow` flag names it. The verdict is the exit status of `gh attestation verify`: 0 is a pass,
+  and a pass prints nothing when stdout is not a terminal. The `--format json` form prints the signer workflow and the
+  source commit, and that commit must be the one the last command prints for the tag. A failure with a green
+  `release.yml` means the attestation jobs were skipped: check that `release.yml` still passes `attest: true` and grants
   `attestations: write`.
 
   ```bash
   gh release download v<X.Y.Z> --repo brettdavies/bird --pattern 'bird-x86_64-unknown-linux-gnu.tar.gz'
   gh attestation verify bird-x86_64-unknown-linux-gnu.tar.gz --repo brettdavies/bird \
     --signer-workflow brettdavies/.github/.github/workflows/rust-release.yml
+  echo "verify exit=$?"
+  gh attestation verify bird-x86_64-unknown-linux-gnu.tar.gz --repo brettdavies/bird \
+    --signer-workflow brettdavies/.github/.github/workflows/rust-release.yml --format json \
+    --jq '.[].verificationResult.signature.certificate | "signer=\(.buildSignerURI)\ncommit=\(.sourceRepositoryDigest)"'
+  gh api repos/brettdavies/bird/commits/v<X.Y.Z> --jq .sha
   ```
 
 - [ ] **Last-good identifier recorded.** Before the release goes live, note the three identifiers a rollback needs
