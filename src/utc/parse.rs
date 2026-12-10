@@ -2,7 +2,7 @@
 
 use std::ops::RangeInclusive;
 
-use super::{Moment, SECS_PER_DAY, YEARS, day_of};
+use super::{Moment, SECS_PER_DAY, YEARS, day_of, days_from_civil};
 
 /// The moment an RFC 3339 time names, `None` for any other text. The date and
 /// time may be split by `T`, `t`, or a space, and an offset may be signed with
@@ -39,7 +39,7 @@ pub fn parse_rfc3339(s: &str) -> Option<Moment> {
 /// A `YYYY-MM-DD` date as its `YYYYMMDD` key, or why it is refused.
 /// Whitespace may precede each number, a month or day may be one digit, and a
 /// year may be short, or signed and long.
-pub fn parse_date_key(s: &str) -> Result<i64, &'static str> {
+pub fn parse_date_key(s: &str) -> Result<i64, String> {
     let s = s.trim_start();
     let (sign, unsigned) = match s.as_bytes().first() {
         Some(b'-') => (-1, &s[1..]),
@@ -49,26 +49,27 @@ pub fn parse_date_key(s: &str) -> Result<i64, &'static str> {
     let signed = unsigned.len() < s.len();
     let (year, rest) = leading_digits(unsigned).ok_or("year must be a number")?;
     if !signed && year.len() > 4 {
-        return Err("year has more than four digits");
+        return Err(if rest.starts_with('-') {
+            "year has more than four digits".into()
+        } else {
+            "year, month, and day must be separated by '-'".into()
+        });
     }
     let year = year
         .parse::<i64>()
         .ok()
         .map(|year| sign * year)
         .filter(|year| YEARS.contains(year))
-        .ok_or("year is out of range")?;
-    let rest = rest
-        .strip_prefix('-')
-        .ok_or("expected '-' after the year")?;
-    let (month, rest) = short_number(rest, 1..=12).ok_or("month must be 01-12")?;
-    let rest = rest
-        .strip_prefix('-')
-        .ok_or("expected '-' after the month")?;
-    let (day, rest) = short_number(rest, 1..=31).ok_or("day must be 01-31")?;
+        .ok_or_else(|| format!("year must be from {} to {}", YEARS.start(), YEARS.end()))?;
+    let rest = after_dash(rest, "year", "month")?;
+    let (month, rest) = short_number(rest, "month", 1..=12)?;
+    let rest = after_dash(rest, "month", "day")?;
+    let (day, rest) = short_number(rest, "day", 1..=31)?;
     if !rest.is_empty() {
-        return Err("unexpected text after the day");
+        return Err("unexpected text after the day".into());
     }
-    day_of(year, month, day).ok_or("that month has no such day")?;
+    day_of(year, month, day)
+        .ok_or_else(|| format!("that month has {} days", days_in_month(year, month)))?;
     // A year before 0 negates the whole key, month and day included.
     let key = year.abs() * 10_000 + month * 100 + day;
     Ok(if year < 0 { -key } else { key })
@@ -80,11 +81,43 @@ fn leading_digits(s: &str) -> Option<(&str, &str)> {
     (len > 0).then(|| s.split_at(len))
 }
 
-/// Splits off a one or two digit number in `range`, after any whitespace.
-fn short_number(s: &str, range: RangeInclusive<i64>) -> Option<(i64, &str)> {
-    let (digits, rest) = leading_digits(s.trim_start())?;
-    let n = digits.parse().ok().filter(|n| range.contains(n))?;
-    (digits.len() <= 2).then_some((n, rest))
+/// Skips the `-` that follows `field`, or says what is wrong: nothing follows
+/// (`next` is missing) or something other than a dash does.
+fn after_dash<'a>(rest: &'a str, field: &str, next: &str) -> Result<&'a str, String> {
+    match rest.strip_prefix('-') {
+        Some(rest) => Ok(rest),
+        None if rest.is_empty() => Err(format!("{next} is missing")),
+        None => Err(format!("{field} must be followed by '-'")),
+    }
+}
+
+/// Splits off a one or two digit `field` in `range`, after any whitespace.
+fn short_number<'a>(
+    s: &'a str,
+    field: &str,
+    range: RangeInclusive<i64>,
+) -> Result<(i64, &'a str), String> {
+    let s = s.trim_start();
+    if s.is_empty() {
+        return Err(format!("{field} is missing"));
+    }
+    let range_error = || format!("{field} must be {:02}-{:02}", range.start(), range.end());
+    let (digits, rest) = leading_digits(s).ok_or_else(range_error)?;
+    if digits.len() > 2 {
+        return Err(format!("{field} has more than two digits"));
+    }
+    let n = digits.parse().ok().filter(|n| range.contains(n));
+    Ok((n.ok_or_else(range_error)?, rest))
+}
+
+/// The days in `month` of `year`.
+fn days_in_month(year: i64, month: i64) -> i64 {
+    let (next_year, next_month) = if month == 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    };
+    days_from_civil(next_year, next_month, 1) - days_from_civil(year, month, 1)
 }
 
 /// The value of `digits`, `None` unless every byte is an ASCII digit.
