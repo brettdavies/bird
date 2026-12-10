@@ -1,9 +1,9 @@
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, Duration, TimeZone, Utc};
 use serde_json::json;
 
 use super::*;
+use crate::utc;
 
 const TWEET: &str = "https://api.x.com/2/tweets/1849";
 
@@ -24,12 +24,12 @@ fn store() -> (tempfile::TempDir, Responses) {
     (tmp, responses)
 }
 
-fn set_mtime(path: &Path, at: DateTime<Utc>) {
+fn set_mtime(path: &Path, at: SystemTime) {
     std::fs::File::options()
         .write(true)
         .open(path)
         .expect("open")
-        .set_modified(SystemTime::from(at))
+        .set_modified(at)
         .expect("set mtime");
 }
 
@@ -51,7 +51,9 @@ fn a_same_day_response_answers_the_same_request() {
     let (_tmp, r) = store();
     r.write("GET", TWEET, &alice(), 200, &body())
         .expect("write");
-    let hit = r.read("GET", TWEET, &alice(), Utc::now()).expect("hit");
+    let hit = r
+        .read("GET", TWEET, &alice(), SystemTime::now())
+        .expect("hit");
     assert_eq!(hit.status, 200);
     assert_eq!(hit.body, body());
 }
@@ -101,7 +103,7 @@ fn another_account_gets_no_answer() {
     let (_tmp, r) = store();
     r.write("GET", TWEET, &alice(), 200, &body())
         .expect("write");
-    let now = Utc::now();
+    let now = SystemTime::now();
     assert!(
         r.read("GET", TWEET, &account("default", "bob"), now)
             .is_none()
@@ -120,8 +122,8 @@ fn app_only_requests_key_on_an_empty_user() {
     assert_eq!(app_only.user, "");
     r.write("GET", TWEET, &app_only, 200, &body())
         .expect("write");
-    assert!(r.read("GET", TWEET, &app_only, Utc::now()).is_some());
-    assert!(r.read("GET", TWEET, &alice(), Utc::now()).is_none());
+    assert!(r.read("GET", TWEET, &app_only, SystemTime::now()).is_some());
+    assert!(r.read("GET", TWEET, &alice(), SystemTime::now()).is_none());
 }
 
 #[test]
@@ -153,12 +155,9 @@ fn yesterdays_file_is_a_miss() {
     r.write("GET", TWEET, &alice(), 200, &body())
         .expect("write");
     let path = r.path_for("GET", TWEET, &alice());
-    let midnight = Utc
-        .with_ymd_and_hms(2026, 10, 22, 0, 0, 0)
-        .single()
-        .expect("date");
-    let now = midnight + Duration::seconds(1);
-    set_mtime(&path, midnight - Duration::seconds(1));
+    let midnight = utc::at("2026-10-22T00:00:00Z");
+    let now = midnight + Duration::from_secs(1);
+    set_mtime(&path, midnight - Duration::from_secs(1));
     assert!(r.read("GET", TWEET, &alice(), now).is_none());
     set_mtime(&path, midnight);
     assert!(r.read("GET", TWEET, &alice(), now).is_some());
@@ -175,7 +174,7 @@ fn a_file_for_another_request_under_the_same_name_is_a_miss() {
         r.path_for("GET", TWEET, &alice()),
     )
     .expect("rename");
-    assert!(r.read("GET", TWEET, &alice(), Utc::now()).is_none());
+    assert!(r.read("GET", TWEET, &alice(), SystemTime::now()).is_none());
 }
 
 #[test]
@@ -185,10 +184,10 @@ fn an_unreadable_file_is_a_miss() {
         .expect("write");
     let path = r.path_for("GET", TWEET, &alice());
     std::fs::write(&path, br#"{"format":1,"method":"GET","ur"#).expect("truncate");
-    assert!(r.read("GET", TWEET, &alice(), Utc::now()).is_none());
+    assert!(r.read("GET", TWEET, &alice(), SystemTime::now()).is_none());
     r.write("GET", TWEET, &alice(), 200, &body())
         .expect("rewrite");
-    assert!(r.read("GET", TWEET, &alice(), Utc::now()).is_some());
+    assert!(r.read("GET", TWEET, &alice(), SystemTime::now()).is_some());
 }
 
 #[test]
@@ -207,7 +206,7 @@ fn non_get_requests_are_not_stored() {
     assert!(!is_answerable("POST", url));
     r.write("POST", url, &alice(), 200, &body()).expect("write");
     assert!(!r.dir().exists());
-    assert!(r.read("POST", url, &alice(), Utc::now()).is_none());
+    assert!(r.read("POST", url, &alice(), SystemTime::now()).is_none());
 }
 
 #[test]
@@ -221,7 +220,10 @@ fn state_families_are_never_stored() {
         assert!(!is_answerable("GET", url), "{url}");
         r.write("GET", url, &alice(), 200, &body()).expect("write");
         assert!(!r.dir().exists(), "{url} wrote a file");
-        assert!(r.read("GET", url, &alice(), Utc::now()).is_none(), "{url}");
+        assert!(
+            r.read("GET", url, &alice(), SystemTime::now()).is_none(),
+            "{url}"
+        );
     }
     assert!(is_answerable(
         "GET",
@@ -238,7 +240,7 @@ fn a_write_clears_its_accounts_responses() {
     r.write("GET", TWEET, &bob, 200, &body()).expect("bob");
     r.invalidate(&alice()).expect("invalidate");
     assert!(!r.dir().join(account_key(&alice())).exists());
-    assert!(r.read("GET", TWEET, &bob, Utc::now()).is_some());
+    assert!(r.read("GET", TWEET, &bob, SystemTime::now()).is_some());
     r.invalidate(&alice()).expect("a missing directory is fine");
 }
 
@@ -253,8 +255,8 @@ fn pruning_runs_once_a_day() {
         .expect("stale");
     r.write("GET", stale, &bob, 200, &body())
         .expect("bob stale");
-    let now = Utc::now();
-    let yesterday = now - Duration::days(1);
+    let now = SystemTime::now();
+    let yesterday = now - utc::DAY;
     set_mtime(&r.path_for("GET", stale, &alice()), yesterday);
     set_mtime(&r.path_for("GET", stale, &bob), yesterday);
 
@@ -298,5 +300,5 @@ fn clear_removes_only_bird_files() {
 fn clearing_a_missing_directory_removes_nothing() {
     let (_tmp, r) = store();
     assert_eq!(r.clear().expect("clear"), Cleared::default());
-    assert!(!r.prune_if_due(Utc::now()).expect("prune"));
+    assert!(!r.prune_if_due(SystemTime::now()).expect("prune"));
 }

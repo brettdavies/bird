@@ -27,6 +27,7 @@ use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use serde_json::Value;
 
@@ -36,6 +37,7 @@ use self::post::{Includes, post_note};
 use self::relation::relation_note;
 use self::user::user_note;
 use super::status::{Area, StoreStatus};
+use crate::utc;
 
 /// Shapes whose `data` holds posts.
 const POST_SHAPES: &[&str] = &[
@@ -171,13 +173,7 @@ impl Archive {
     /// Archives what a 2xx GET body holds, filed by the endpoint shape of
     /// `url`. `account` is the requesting username when known. Every failure
     /// goes to the store status; nothing is returned.
-    pub fn observe(
-        &self,
-        url: &str,
-        body: &Value,
-        account: Option<&str>,
-        now: chrono::DateTime<chrono::Utc>,
-    ) {
+    pub fn observe(&self, url: &str, body: &Value, account: Option<&str>, now: SystemTime) {
         let (notes, bad) = plan(url, body, account);
         for id in bad {
             let err = io::Error::new(
@@ -187,7 +183,7 @@ impl Archive {
             self.status
                 .fail(Area::Archive, "archive id check", &self.root, &err);
         }
-        let stamp = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let stamp = utc::rfc3339_secs(now);
         for note in notes {
             self.write(&note, &stamp);
         }

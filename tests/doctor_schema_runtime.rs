@@ -174,7 +174,7 @@ fn fixture_store_report() -> bird::store::report::StoreReport {
     let root = std::env::temp_dir().join("bird-doctor-fixture-never-created");
     bird::store::report::StoreReport::gather(
         &bird::store::StorePaths::under(&root),
-        chrono::Utc::now(),
+        std::time::SystemTime::now(),
     )
 }
 

@@ -1,6 +1,8 @@
 //! Read path: a GET answered from its same-day response file, or sent and
 //! observed into the store.
 
+use std::time::SystemTime;
+
 use super::{ApiResponse, BirdClient, RequestContext};
 use crate::cost;
 
@@ -26,7 +28,7 @@ impl BirdClient {
             return Ok(response);
         }
 
-        let now = chrono::Utc::now();
+        let now = SystemTime::now();
         let account = self.account_for(ctx);
         let read_store = !self.cache_opts.refresh || self.cache_opts.cache_only;
         if read_store && let Some(hit) = self.store.answer("GET", url, account.as_ref(), now) {

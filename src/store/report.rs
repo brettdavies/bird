@@ -8,11 +8,11 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 use super::paths::{ARCHIVE_DIR_KEY, ARCHIVE_DIR_VAR, ArchiveSource, StorePaths};
 use super::responses::{is_account_dir_name, is_request_file_name};
+use crate::utc;
 
 /// The archive directory.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -111,8 +111,8 @@ struct Tally {
 
 impl StoreReport {
     /// Reads the store at `paths` as of `now`.
-    pub fn gather(paths: &StorePaths, now: DateTime<Utc>) -> Self {
-        let today = now.date_naive();
+    pub fn gather(paths: &StorePaths, now: SystemTime) -> Self {
+        let today = utc::day_number(now);
         let archive_dir = &paths.archive_dir;
         let notes =
             |kind: &str| tally_notes(&archive_dir.join(kind), kind == "posts" || kind == "users");
@@ -199,7 +199,7 @@ fn tally_notes(dir: &Path, flat: bool) -> Tally {
 
 /// Counts response files across account directories, and those written on
 /// `today`.
-fn tally_responses(dir: &Path, today: chrono::NaiveDate) -> Tally {
+fn tally_responses(dir: &Path, today: i64) -> Tally {
     let mut tally = Tally::default();
     for (account, meta) in entries(dir) {
         let name = account
@@ -215,7 +215,7 @@ fn tally_responses(dir: &Path, today: chrono::NaiveDate) -> Tally {
             }
             tally.files += 1;
             tally.bytes += meta.len();
-            if meta.modified().is_ok_and(|t| utc_date(t) == today) {
+            if meta.modified().is_ok_and(|t| utc::day_number(t) == today) {
                 tally.fresh += 1;
             }
         }
@@ -229,10 +229,6 @@ fn entries(dir: &Path) -> impl Iterator<Item = (std::path::PathBuf, std::fs::Met
         .flatten()
         .filter_map(Result::ok)
         .filter_map(|entry| entry.metadata().ok().map(|meta| (entry.path(), meta)))
-}
-
-fn utc_date(t: SystemTime) -> chrono::NaiveDate {
-    DateTime::<Utc>::from(t).date_naive()
 }
 
 fn megabytes(bytes: u64) -> f64 {

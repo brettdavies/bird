@@ -1,6 +1,7 @@
 //! Human-readable text rendering of a `UsageReport`. Pure view: no DB, no network.
 
-use super::{UsageReport, ymd_to_display};
+use super::UsageReport;
+use crate::utc;
 
 /// Format a u64 with comma separators (e.g., 2000000 -> "2,000,000").
 fn format_number(n: u64) -> String {
@@ -86,7 +87,7 @@ pub(super) fn print_usage_pretty(
             writeln!(
                 out,
                 "  {}  ${:.2}  ({} calls, {}% cached)",
-                ymd_to_display(day.date_ymd),
+                utc::date_key_display(day.date_ymd),
                 day.cost,
                 day_calls,
                 day_cache_pct
@@ -112,8 +113,8 @@ pub(super) fn print_usage_pretty(
             .first()
             .and_then(|a| a.synced_at)
             .map(|ts| {
-                chrono::DateTime::from_timestamp(ts, 0)
-                    .map(|dt| dt.format("%Y-%m-%d %H:%M UTC").to_string())
+                utc::from_epoch_secs(ts)
+                    .map(utc::minute)
                     .unwrap_or_else(|| "unknown".to_string())
             })
             .unwrap_or_else(|| "unknown".to_string());

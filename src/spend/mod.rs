@@ -5,42 +5,21 @@
 mod pretty;
 mod sync;
 
+use std::time::SystemTime;
+
 use crate::store::BirdClient;
 use crate::store::ledger::Ledger;
 use crate::store::spend_view::{self, ActualUsageDay, DailyUsage, EndpointUsage, UsageSummary};
+use crate::utc;
 
 /// Parse --since into a YYYYMMDD integer for date_ymd column filtering.
 fn parse_since(since: Option<&str>) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     match since {
-        Some(date_str) => {
-            let date = chrono::NaiveDate::parse_from_str(date_str, "%Y-%m-%d")
-                .map_err(|e| format!("invalid date '{}': {} (expected YYYY-MM-DD)", date_str, e))?;
-            Ok(date
-                .format("%Y%m%d")
-                .to_string()
-                .parse::<i64>()
-                .expect("invariant: chrono '%Y%m%d' format yields a valid i64"))
-        }
-        None => {
-            let now = chrono::Utc::now();
-            let thirty_days_ago = now - chrono::TimeDelta::days(30);
-            Ok(thirty_days_ago
-                .format("%Y%m%d")
-                .to_string()
-                .parse::<i64>()
-                .expect("invariant: chrono '%Y%m%d' format yields a valid i64"))
-        }
+        Some(date_str) => utc::parse_date_key(date_str).map_err(|reason| {
+            format!("invalid date '{date_str}': {reason} (expected YYYY-MM-DD)").into()
+        }),
+        None => Ok(utc::date_key(SystemTime::now() - utc::DAY * 30)),
     }
-}
-
-/// Format a YYYYMMDD integer back to YYYY-MM-DD for display.
-fn ymd_to_display(ymd: i64) -> String {
-    format!(
-        "{}-{:02}-{:02}",
-        ymd / 10000,
-        (ymd % 10000) / 100,
-        ymd % 100
-    )
 }
 
 /// Compute the usage report (with optional API sync) and stream it to the
@@ -107,14 +86,9 @@ pub fn run_spend(
     let mut sync_status = if local { "skipped" } else { "failed" };
     let (actuals, cap, per_app) = if !local {
         // Validate --since with API sync: warn if older than 90 days
-        let now = chrono::Utc::now().date_naive();
-        let since_date = chrono::NaiveDate::from_ymd_opt(
-            (since_ymd / 10000) as i32,
-            ((since_ymd % 10000) / 100) as u32,
-            (since_ymd % 100) as u32,
-        );
-        if let Some(since_date) = since_date {
-            let days_back = (now - since_date).num_days();
+        let today = utc::day_number(SystemTime::now());
+        if let Some(since_day) = utc::date_key_day(since_ymd) {
+            let days_back = today - since_day;
             if days_back > 90 && !quiet {
                 writeln!(
                     stderr,
@@ -137,8 +111,8 @@ pub fn run_spend(
 
     let since_display = since
         .map(String::from)
-        .unwrap_or_else(|| ymd_to_display(since_ymd));
-    let until_display = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        .unwrap_or_else(|| utc::date_key_display(since_ymd));
+    let until_display = utc::date(SystemTime::now());
 
     let report = UsageReport {
         since: since_display,
@@ -163,8 +137,8 @@ pub fn run_spend(
 
 /// Build an empty report for machine consumers when DB is unavailable.
 fn empty_report(since_ymd: i64) -> UsageReport {
-    let since_display = ymd_to_display(since_ymd);
-    let until_display = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let since_display = utc::date_key_display(since_ymd);
+    let until_display = utc::date(SystemTime::now());
     UsageReport {
         since: since_display,
         until: until_display,
@@ -268,12 +242,6 @@ mod tests {
     fn parse_since_invalid_format() {
         let result = parse_since(Some("02/01/2026"));
         assert!(result.is_err());
-    }
-
-    #[test]
-    fn ymd_to_display_format() {
-        assert_eq!(ymd_to_display(20260211), "2026-02-11");
-        assert_eq!(ymd_to_display(20260101), "2026-01-01");
     }
 
     #[test]

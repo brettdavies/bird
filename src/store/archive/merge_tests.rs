@@ -7,12 +7,8 @@ use super::*;
 
 const SEARCH: &str = "https://api.x.com/2/tweets/1849";
 
-pub(super) fn at(hour: u32) -> chrono::DateTime<chrono::Utc> {
-    use chrono::TimeZone;
-    chrono::Utc
-        .with_ymd_and_hms(2026, 10, 22, hour, 0, 0)
-        .single()
-        .expect("valid time")
+pub(super) fn at(hour: u32) -> std::time::SystemTime {
+    crate::utc::at(&format!("2026-10-22T{hour:02}:00:00Z"))
 }
 
 fn post(likes: u64, text: &str) -> Value {

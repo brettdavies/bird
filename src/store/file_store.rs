@@ -3,8 +3,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
-
-use chrono::{DateTime, Utc};
+use std::time::SystemTime;
 
 use super::archive::Archive;
 use super::ledger::{Ledger, Record};
@@ -50,7 +49,7 @@ impl FileStore {
     }
 
     /// Removes response files from before today, once per UTC day.
-    pub fn prune(&self, now: DateTime<Utc>) {
+    pub fn prune(&self, now: SystemTime) {
         if let Err(e) = self.responses.prune_if_due(now) {
             self.fail(Area::Responses, "response prune", self.responses.dir(), &e);
         }
@@ -63,7 +62,7 @@ impl FileStore {
         method: &str,
         url: &str,
         account: Option<&Account>,
-        now: DateTime<Utc>,
+        now: SystemTime,
     ) -> Option<StoredResponse> {
         if !is_answerable(method, url) {
             return None;
@@ -81,7 +80,7 @@ impl FileStore {
         account: Option<&Account>,
         status: u16,
         body: &serde_json::Value,
-        now: DateTime<Utc>,
+        now: SystemTime,
     ) {
         if !is_answerable(method, url) || !(200..300).contains(&status) {
             return;
@@ -97,7 +96,7 @@ impl FileStore {
     }
 
     /// Appends one ledger record.
-    pub fn record(&self, record: &Record, now: DateTime<Utc>) {
+    pub fn record(&self, record: &Record, now: SystemTime) {
         if let Err(e) = self.ledger.append(record, now) {
             self.fail(Area::Ledger, "ledger append", self.ledger.path(), &e);
         }

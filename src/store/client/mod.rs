@@ -21,6 +21,7 @@ use crate::store::ledger::{self, Record, RequestRecord};
 use crate::store::paths::StorePaths;
 use crate::store::responses::Account;
 use crate::store::status::StoreStatus;
+use crate::utc;
 use crate::xurl_client::XurlClient;
 
 use std::borrow::Cow;
@@ -28,6 +29,7 @@ use std::fmt;
 use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 /// Request context for usage logging and auth tracking.
 pub struct RequestContext<'a> {
@@ -174,7 +176,7 @@ impl BirdClient {
         let status = StoreStatus::new(quiet, stderr);
         let store = FileStore::new(&setup.paths, status);
         if !cache_opts.no_store {
-            store.prune(chrono::Utc::now());
+            store.prune(SystemTime::now());
         }
         Self {
             xurl: Mutex::new(xurl),
@@ -276,10 +278,10 @@ impl BirdClient {
         } else {
             ("none", 0)
         };
-        let now = chrono::Utc::now();
+        let now = SystemTime::now();
         let record = Record::Request(RequestRecord {
             v: ledger::FORMAT,
-            ts: now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            ts: utc::rfc3339_secs(now),
             method: request.method.to_uppercase(),
             endpoint,
             object_type: object_type.to_string(),

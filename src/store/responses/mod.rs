@@ -12,10 +12,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::atomic::{self, Durability};
+use crate::utc;
 use key::normalize_url;
 pub use key::{
     Account, account_key, is_account_dir_name, is_answerable, is_request_file_name, request_key,
@@ -87,14 +87,14 @@ impl Responses {
         method: &str,
         url: &str,
         account: &Account,
-        now: DateTime<Utc>,
+        now: SystemTime,
     ) -> Option<StoredResponse> {
         if !is_answerable(method, url) {
             return None;
         }
         let path = self.path_for(method, url, account);
         let modified = std::fs::metadata(&path).ok()?.modified().ok()?;
-        if utc_date(modified) != now.date_naive() {
+        if utc::day_number(modified) != utc::day_number(now) {
             return None;
         }
         let stored: StoredFile = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
@@ -151,16 +151,16 @@ impl Responses {
     /// Removes response files older than `now`'s UTC day and the account
     /// directories that leaves empty, at most once per day. Returns whether it
     /// scanned.
-    pub fn prune_if_due(&self, now: DateTime<Utc>) -> io::Result<bool> {
+    pub fn prune_if_due(&self, now: SystemTime) -> io::Result<bool> {
         let marker = self.dir.join(PRUNED_MARKER);
-        let today = now.date_naive();
+        let today = utc::day_number(now);
         let pruned_today = std::fs::metadata(&marker)
             .and_then(|m| m.modified())
-            .is_ok_and(|t| utc_date(t) == today);
+            .is_ok_and(|t| utc::day_number(t) == today);
         if pruned_today || !self.dir.is_dir() {
             return Ok(false);
         }
-        self.sweep(|modified| utc_date(modified) < today)?;
+        self.sweep(|modified| utc::day_number(modified) < today)?;
         atomic::write(&marker, b"", Durability::Unsynced)?;
         Ok(true)
     }
@@ -227,8 +227,4 @@ fn remove_counted(
     cleared.files += 1;
     cleared.bytes += meta.len();
     Ok(())
-}
-
-fn utc_date(t: SystemTime) -> NaiveDate {
-    DateTime::<Utc>::from(t).date_naive()
 }

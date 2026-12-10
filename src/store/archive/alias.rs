@@ -12,6 +12,7 @@ use super::known::Known;
 use super::markdown::decode_entities;
 use super::note::{Kind, Note};
 use super::yaml::Field;
+use crate::utc;
 
 /// The most Unicode scalar values an alias keeps of a post's text.
 const TEXT_LIMIT: usize = 60;
@@ -27,7 +28,10 @@ pub fn post_alias(known: &Known<'_>, text: &str) -> Option<String> {
         .str("author")
         .filter(|a| !a.is_empty())
         .map(|a| format!("@{a}"));
-    let day = known.str("created_at").and_then(utc_day);
+    let day = known
+        .str("created_at")
+        .and_then(utc::parse_rfc3339)
+        .map(utc::date);
     let head = [author, day].into_iter().flatten().collect::<Vec<_>>();
     let text = cut(&clean(text));
     match (head.is_empty(), text.is_empty()) {
@@ -36,12 +40,6 @@ pub fn post_alias(known: &Known<'_>, text: &str) -> Option<String> {
         (false, true) => Some(head.join(" ")),
         (false, false) => Some(format!("{}: {text}", head.join(" "))),
     }
-}
-
-fn utc_day(created_at: &str) -> Option<String> {
-    chrono::DateTime::parse_from_rfc3339(created_at)
-        .ok()
-        .map(|t| t.with_timezone(&chrono::Utc).format("%Y-%m-%d").to_string())
 }
 
 /// The text on one line: whitespace runs as one space, `t.co` links and

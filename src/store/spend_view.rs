@@ -5,9 +5,8 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Datelike, Utc};
-
 use super::ledger::{ActualRecord, Record, RequestRecord};
+use crate::utc;
 
 #[derive(Debug, serde::Serialize)]
 pub struct UsageSummary {
@@ -44,11 +43,7 @@ const TOP_ENDPOINTS: usize = 10;
 
 /// A request record's UTC date as `YYYYMMDD`.
 fn date_ymd(record: &RequestRecord) -> Option<i64> {
-    let ts = DateTime::parse_from_rfc3339(&record.ts)
-        .ok()?
-        .with_timezone(&Utc);
-    let d = ts.date_naive();
-    Some(i64::from(d.year()) * 10000 + i64::from(d.month()) * 100 + i64::from(d.day()))
+    utc::parse_rfc3339(&record.ts).map(utc::date_key)
 }
 
 /// The request records dated on or after `since_ymd`, with their dates.
@@ -125,12 +120,7 @@ pub fn top_endpoints(records: &[Record], since_ymd: i64) -> Vec<EndpointUsage> {
 /// X's reported days on or after `since_ymd`, newest first, each date's
 /// latest record winning; `None` when there are none.
 pub fn actuals(records: &[Record], since_ymd: i64) -> Option<Vec<ActualUsageDay>> {
-    let since = format!(
-        "{}-{:02}-{:02}",
-        since_ymd / 10000,
-        (since_ymd % 10000) / 100,
-        since_ymd % 100
-    );
+    let since = utc::date_key_display(since_ymd);
     let mut days: BTreeMap<&str, &ActualRecord> = BTreeMap::new();
     for record in records {
         if let Record::Actual(a) = record
@@ -148,9 +138,7 @@ pub fn actuals(records: &[Record], since_ymd: i64) -> Option<Vec<ActualUsageDay>
             .map(|a| ActualUsageDay {
                 date: a.date.clone(),
                 tweet_count: u64::try_from(a.post_count).unwrap_or(0),
-                synced_at: DateTime::parse_from_rfc3339(&a.synced_at)
-                    .ok()
-                    .map(|t| t.timestamp()),
+                synced_at: utc::parse_rfc3339(&a.synced_at).map(utc::epoch_secs),
             })
             .collect(),
     )

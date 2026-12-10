@@ -51,7 +51,6 @@ url = "2.5"
 owo-colors = { version = "4", features = ["supports-color"] }
 toml_edit = "0.25"
 tempfile = "3"
-chrono = { version = "0.4", default-features = false, features = ["now"] }
 libc = "0.2"
 thiserror = "2"
 tokio = { version = "1", features = ["rt", "net", "time", "macros"] }
